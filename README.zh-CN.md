@@ -4,7 +4,7 @@
 
 在终端中通过文字或图片生成 3D 模型，管理云端任务，并处理适用于网页、游戏和 Blender 的 GLB 资产。
 
-`hunyuan3d` 将腾讯云 AI3D 生成与本地模型处理整合到一个 CLI 中。云端操作使用腾讯云官方 AI3D Node SDK，本地处理使用 glTF-Transform、Sharp 和可选的 Blender 集成。本项目是独立的 CLI 工具。
+`hunyuan3d` 将腾讯云 AI3D 生成与本地模型处理整合到一个 CLI 中。云端任务可明确选择 [TokenHub](docs/tokenhub.md) 或腾讯云官方 AI3D Node SDK。原生 Pro 3.6 Normal 为实验性支持，请求版本不能证明实际推理版本。本地处理使用 glTF-Transform、Sharp 和可选的 Blender 集成。本项目是独立的 CLI 工具。
 
 ## 从参考图到可交互场景
 
@@ -31,8 +31,17 @@
 
 需要 **Node.js 20.9+**。
 
+要使用 0.8.0 的场景命令，如果公开 npm 版本较旧，可直接从 GitHub 安装。
+
 ```bash
-npm i -g @neciszhang/hunyuan3d
+npm install -g https://github.com/neciszhang/hunyuan3d/archive/refs/heads/main.tar.gz --registry=https://registry.npmjs.org
+hunyuan3d provider capabilities
+```
+
+公开 npm 安装方式
+
+```bash
+npm i -g @neciszhang/hunyuan3d --registry=https://registry.npmjs.org
 hunyuan3d --help
 hunyuan3d doctor
 ```
@@ -40,7 +49,7 @@ hunyuan3d doctor
 也可以安装到项目中，通过 `npx` 运行：
 
 ```bash
-npm i @neciszhang/hunyuan3d
+npm i @neciszhang/hunyuan3d --registry=https://registry.npmjs.org
 npx hunyuan3d --help
 ```
 
@@ -48,7 +57,7 @@ npx hunyuan3d --help
 
 ## 配置凭证
 
-云端任务需要你自己的腾讯云账号、AI3D 服务权限，以及 **SecretId + SecretKey**。macOS 可以将凭证保存到系统钥匙串：
+原生 SDK 任务需要你自己的腾讯云账号、AI3D 服务权限，以及 **SecretId + SecretKey**。macOS 可以将凭证保存到系统钥匙串：
 
 ```bash
 hunyuan3d auth login
@@ -188,3 +197,9 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 ## 本地开发
 
 在源码目录运行 `npm ci` 安装依赖，再运行 `npm test`，检查离线请求、状态、错误处理和下载逻辑。测试不会发起计费调用。
+
+## 场景生产与回归
+
+[参考图溯源、多图计划、减面、独立白模、动画隔离、交付验证和命令示例](docs/scene-tools.md)
+
+[配套 Blender Skill](https://github.com/neciszhang/ai-blender-scene) · [静态烘焙](docs/local-baking.zh-CN.md) · [场景压缩](docs/scene-optimization.zh-CN.md)

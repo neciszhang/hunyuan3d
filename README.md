@@ -4,7 +4,7 @@
 
 Generate 3D models from text or images, manage cloud jobs, and prepare GLB assets from your terminal.
 
-`hunyuan3d` brings Tencent Cloud AI3D generation and local model processing into one CLI for Web 3D, game, and Blender asset workflows. Cloud operations use Tencent Cloud's official AI3D Node SDK. Local tools use glTF-Transform, Sharp, and optional Blender integration. This package is an independent CLI project.
+`hunyuan3d` brings Tencent Cloud AI3D generation and local model processing into one CLI for Web 3D, game, and Blender asset workflows. Choose [TokenHub](docs/tokenhub.md) or the native Tencent Cloud AI3D SDK explicitly. Native Pro 3.6 Normal is experimental. A requested version does not confirm the backend version. Local tools use glTF-Transform, Sharp, and optional Blender integration. This package is an independent CLI project.
 
 ## From a reference image to an interactive scene
 
@@ -31,8 +31,17 @@ This horizontal walkthrough uses real images from the 0918 scene to show the inp
 
 Requires **Node.js 20.9+**.
 
+For the 0.8.0 scene commands, install from GitHub if the public npm release is older.
+
 ```bash
-npm i -g @neciszhang/hunyuan3d
+npm install -g https://github.com/neciszhang/hunyuan3d/archive/refs/heads/main.tar.gz --registry=https://registry.npmjs.org
+hunyuan3d provider capabilities
+```
+
+Public npm release
+
+```bash
+npm i -g @neciszhang/hunyuan3d --registry=https://registry.npmjs.org
 hunyuan3d --help
 hunyuan3d doctor
 ```
@@ -40,7 +49,7 @@ hunyuan3d doctor
 Or install in a project and run with `npx`:
 
 ```bash
-npm i @neciszhang/hunyuan3d
+npm i @neciszhang/hunyuan3d --registry=https://registry.npmjs.org
 npx hunyuan3d --help
 ```
 
@@ -48,7 +57,7 @@ The package provides a command-line interface. A stable JavaScript API is not cu
 
 ## Credentials
 
-Cloud jobs require your own Tencent Cloud account, AI3D service access, and a **SecretId + SecretKey** pair. On macOS, save credentials in Keychain:
+Native SDK jobs require your own Tencent Cloud account, AI3D service access, and a **SecretId + SecretKey** pair. On macOS, save credentials in Keychain:
 
 ```bash
 hunyuan3d auth login
@@ -186,3 +195,9 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 `asset optimize --profile web` can alter geometry, textures, and Meshopt compression. Inspect the output in the target WebGL renderer. `asset normalize` uses Blender and emits `model.glb`, `asset.json`, and four previews; see [handoff](docs/handoff.md). For precise Draco/KTX2/WebP options, use the bundled glTF-Transform CLI directly.
 
 For development, install dependencies from the source checkout with `npm ci`, then run `npm test` for offline request, state, error, and download checks. No test makes a billable call.
+
+## Scene production
+
+[Offline baking, provenance, multiview planning, selection, UV-aware reduction and regression checks](docs/scene-tools.md).
+
+[Blender skill](https://github.com/neciszhang/ai-blender-scene) · [Static baking](docs/local-baking.zh-CN.md) · [Scene compression](docs/scene-optimization.zh-CN.md)
