@@ -30,9 +30,27 @@ jobs:
           test "$GITHUB_REF" = "refs/tags/v$version"
       - run: npm ci
       - run: npm test
+      - run: npm pack
+      - name: Check npm README selection and both packed documents
+        run: |
+          tar -xOf ./*.tgz package/README.md | cmp README.md -
+          tar -xOf ./*.tgz package/docs/README.zh-CN.md | cmp docs/README.zh-CN.md -
+          node - "$(realpath "$(command -v npm)")" ./*.tgz <<'NODE'
+          const { createRequire } = require('node:module')
+          const { readFileSync } = require('node:fs')
+          const assert = require('node:assert/strict')
+          // Use the same tarball reader as the npm CLI on this runner.
+          const pacote = createRequire(process.argv[2])('pacote')
+          async function check() {
+            const pkg = await pacote.manifest(process.argv[3], { fullMetadata: true, fullReadJson: true })
+            assert.equal(pkg.readmeFilename, 'README.md')
+            assert.ok(pkg.readme?.trim() && pkg.readme === readFileSync('README.md', 'utf8'))
+            console.log('npm selected README.md')
+          }
+          check().catch(error => { console.error(error); process.exitCode = 1 })
+          NODE
       - name: Install and run the packed CLI
         run: |
-          npm pack
           npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund ./*.tgz
           "$RUNNER_TEMP/smoke/node_modules/.bin/hunyuan3d" --help
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 {
   "name": "@neciszhang/hunyuan3d",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Hunyuan 3D CLI for text/image-to-3D generation, resumable Tencent Cloud AI3D jobs, and local GLB optimization.",
   "type": "module",
   "engines": {
@@ -15,6 +15,7 @@
     "docs/sdk-requests.md",
     "docs/handoff.md",
     "README.md",
+    "docs/README.zh-CN.md",
     "blender/*.py",
     "docs/scene-tools.md",
     "docs/local-baking.zh-CN.md",

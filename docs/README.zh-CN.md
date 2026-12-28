@@ -1,10 +1,10 @@
 # hunyuan3d
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](../README.md) | [简体中文](README.zh-CN.md)
 
 在终端中通过文字或图片生成 3D 模型，管理云端任务，并处理适用于网页、游戏和 Blender 的 GLB 资产。
 
-`hunyuan3d` 将腾讯云 AI3D 生成与本地模型处理整合到一个 CLI 中。云端任务可明确选择 [TokenHub](docs/tokenhub.md) 或腾讯云官方 AI3D Node SDK。原生 Pro 3.6 Normal 为实验性支持，请求版本不能证明实际推理版本。本地处理使用 glTF-Transform、Sharp 和可选的 Blender 集成。本项目是独立的 CLI 工具。
+`hunyuan3d` 将腾讯云 AI3D 生成与本地模型处理整合到一个 CLI 中。云端任务可明确选择 [TokenHub](tokenhub.md) 或腾讯云官方 AI3D Node SDK。原生 Pro 3.6 Normal 为实验性支持，请求版本不能证明实际推理版本。本地处理使用 glTF-Transform、Sharp 和可选的 Blender 集成。本项目是独立的 CLI 工具。
 
 ## 从参考图到可交互场景
 
@@ -30,13 +30,6 @@
 ## 安装
 
 需要 **Node.js 20.9+**。
-
-要使用 0.8.0 的场景命令，如果公开 npm 版本较旧，可从 GitHub 安装。该命令需要已配置 GitHub SSH 密钥并拥有仓库读取权限。
-
-```bash
-npm install -g 'git+ssh://git@ssh.github.com:443/neciszhang/hunyuan3d.git#main' --registry=https://registry.npmjs.org
-hunyuan3d provider capabilities
-```
 
 公开 npm 安装方式
 
@@ -108,7 +101,7 @@ hunyuan3d asset optimize --input model.glb --out model-web.glb --profile web
 
 纹理缩放会写入新文件，并支持按材质槽设置尺寸。使用 `asset normalize` 统一尺寸和生成预览时，需要另行安装 Blender；可通过 `--blender` 或 `BLENDER_BIN` 指定路径。
 
-操作参数见 [SDK 请求示例](docs/sdk-requests.md)，Blender 输出和清单见 [资产交付说明](docs/handoff.md)。这两份技术参考目前为英文。
+操作参数见 [SDK 请求示例](sdk-requests.md)，Blender 输出和清单见 [资产交付说明](handoff.md)。这两份技术参考目前为英文。
 
 ## 云端操作
 
@@ -126,7 +119,7 @@ hunyuan3d asset optimize --input model.glb --out model-web.glb --profile web
 | `rig` | `SubmitAutoRiggingJob` / `DescribeAutoRiggingJob` |
 | `profile` | `SubmitProfileTo3DJob` / `DescribeProfileTo3DJob` |
 
-同步接口 `Convert3DFormat` 通过 `hunyuan3d convert` 调用。上述操作覆盖官方概览中的 [19 个 AI3D API 接口](https://cloud.tencent.com/document/api/1804/120838)。请求使用 SDK 的原始 **PascalCase** 字段名；[参数示例](docs/sdk-requests.md) 包含各操作的请求格式。`validate` 可以在无凭证、无计费的情况下检查字段及常见约束；实际计费和图片 / 3D 文件是否适用仍由云端服务判断。
+同步接口 `Convert3DFormat` 通过 `hunyuan3d convert` 调用。上述操作覆盖官方概览中的 [19 个 AI3D API 接口](https://cloud.tencent.com/document/api/1804/120838)。请求使用 SDK 的原始 **PascalCase** 字段名；[参数示例](sdk-requests.md) 包含各操作的请求格式。`validate` 可以在无凭证、无计费的情况下检查字段及常见约束；实际计费和图片 / 3D 文件是否适用仍由云端服务判断。
 
 ### 使用本地多视图生成 Pro 模型
 
@@ -192,7 +185,7 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 
 `asset resize-textures` 使用 glTF-Transform 的 NodeIO 和 Sharp，按材质槽缩放嵌入的 PNG/JPEG 纹理。可以设置 `--base-color`、`--normal`、`--metallic-roughness`、`--occlusion`、`--emissive` 中的一个或多个尺寸上限，未指定的槽位保持原样。工具保留原 GLB 并校验新文件。如果同一纹理由已配置与未配置的槽位共享，需要同时指定尺寸。纹理尺寸应根据实际外观选择：法线贴图无法恢复低分辨率基础颜色贴图损失的颜色细节。
 
-`asset optimize --profile web` 可能改变几何、纹理及 Meshopt 压缩方式，应在目标 WebGL 渲染器中检查结果。`asset normalize` 使用 Blender，输出 `model.glb`、`asset.json` 和四张预览图，详见 [交付说明](docs/handoff.md)。需要精确控制 Draco/KTX2/WebP 时，可以直接使用随包提供的 glTF-Transform CLI。
+`asset optimize --profile web` 可能改变几何、纹理及 Meshopt 压缩方式，应在目标 WebGL 渲染器中检查结果。`asset normalize` 使用 Blender，输出 `model.glb`、`asset.json` 和四张预览图，详见 [交付说明](handoff.md)。需要精确控制 Draco/KTX2/WebP 时，可以直接使用随包提供的 glTF-Transform CLI。
 
 ## 本地开发
 
@@ -200,6 +193,6 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 
 ## 场景生产与回归
 
-[参考图溯源、多图计划、减面、独立白模、动画隔离、交付验证和命令示例](docs/scene-tools.md)
+[参考图溯源、多图计划、减面、独立白模、动画隔离、交付验证和命令示例](scene-tools.md)
 
-[配套 Blender Skill](https://github.com/neciszhang/ai-blender-scene) · [静态烘焙](docs/local-baking.zh-CN.md) · [场景压缩](docs/scene-optimization.zh-CN.md)
+[配套 Blender Skill](https://github.com/neciszhang/ai-blender-scene) · [静态烘焙](local-baking.zh-CN.md) · [场景压缩](scene-optimization.zh-CN.md)

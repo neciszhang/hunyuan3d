@@ -1,6 +1,6 @@
 # hunyuan3d
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | [简体中文](docs/README.zh-CN.md)
 
 Generate 3D models from text or images, manage cloud jobs, and prepare GLB assets from your terminal.
 
@@ -30,13 +30,6 @@ This horizontal walkthrough uses real images from the 0918 scene to show the inp
 ## Installation
 
 Requires **Node.js 20.9+**.
-
-For the 0.8.0 scene commands, install from GitHub if the public npm release is older. This option requires GitHub SSH access to the repository.
-
-```bash
-npm install -g 'git+ssh://git@ssh.github.com:443/neciszhang/hunyuan3d.git#main' --registry=https://registry.npmjs.org
-hunyuan3d provider capabilities
-```
 
 Public npm release
 

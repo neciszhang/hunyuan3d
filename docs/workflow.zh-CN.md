@@ -1,6 +1,6 @@
 # 从参考图到交互场景
 
-[English](workflow.md) | [简体中文](workflow.zh-CN.md) · [项目说明](../README.zh-CN.md)
+[English](workflow.md) | [简体中文](workflow.zh-CN.md) · [项目说明](README.zh-CN.md)
 
 [![从参考图到可交互 3D 场景的横向流程图](assets/workflow-zh-cn.png)](assets/workflow-zh-cn.png)
 
