@@ -31,10 +31,10 @@
 
 需要 **Node.js 20.9+**。
 
-要使用 0.8.0 的场景命令，如果公开 npm 版本较旧，可直接从 GitHub 安装。
+要使用 0.8.0 的场景命令，如果公开 npm 版本较旧，可从 GitHub 安装。该命令需要已配置 GitHub SSH 密钥并拥有仓库读取权限。
 
 ```bash
-npm install -g https://github.com/neciszhang/hunyuan3d/archive/refs/heads/main.tar.gz --registry=https://registry.npmjs.org
+npm install -g 'git+ssh://git@ssh.github.com:443/neciszhang/hunyuan3d.git#main' --registry=https://registry.npmjs.org
 hunyuan3d provider capabilities
 ```
 

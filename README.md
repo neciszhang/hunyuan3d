@@ -31,10 +31,10 @@ This horizontal walkthrough uses real images from the 0918 scene to show the inp
 
 Requires **Node.js 20.9+**.
 
-For the 0.8.0 scene commands, install from GitHub if the public npm release is older.
+For the 0.8.0 scene commands, install from GitHub if the public npm release is older. This option requires GitHub SSH access to the repository.
 
 ```bash
-npm install -g https://github.com/neciszhang/hunyuan3d/archive/refs/heads/main.tar.gz --registry=https://registry.npmjs.org
+npm install -g 'git+ssh://git@ssh.github.com:443/neciszhang/hunyuan3d.git#main' --registry=https://registry.npmjs.org
 hunyuan3d provider capabilities
 ```
 
