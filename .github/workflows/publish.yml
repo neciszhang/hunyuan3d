@@ -7,6 +7,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: npm-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  npm_config_registry: https://registry.npmjs.org/
+
 jobs:
   check:
     if: github.event.release.prerelease == false
@@ -14,6 +21,9 @@ jobs:
 
   publish:
     needs: check
+    outputs:
+      integrity: ${{ steps.guard.outputs.integrity }}
+      action: ${{ steps.guard.outputs.action }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -28,16 +38,89 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: npm-package
-      - name: Publish the tested tarball using npm trusted publishing
-        run: npm publish ./*.tgz --access public --registry=https://registry.npmjs.org/
-      - name: Verify the published version
+      - name: Compare tested tarball with the public registry
+        id: guard
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for attempt in {1..12}; do
-            if [[ "$(npm view "@neciszhang/hunyuan3d@$version" version --registry=https://registry.npmjs.org/)" == "$version" ]]; then
-              exit 0
+          integrity="sha512-$(openssl dgst -sha512 -binary ./*.tgz | openssl base64 -A)"
+          echo "integrity=$integrity" >> "$GITHUB_OUTPUT"
+
+          # Only a valid package listing can establish that a version is absent.
+          curl -fsS --retry 3 --max-time 20 'https://registry.npmjs.org/@neciszhang%2fhunyuan3d' -o metadata.json
+          jq -e '.name == "@neciszhang/hunyuan3d" and (.versions | type == "object" and length > 0)' metadata.json >/dev/null
+          if jq -e --arg v "$version" '.versions | has($v)' metadata.json >/dev/null; then
+            remote=$(jq -er --arg v "$version" '.versions[$v].dist.integrity' metadata.json)
+            if [[ "$remote" != "$integrity" ]]; then
+              echo "::error::Version $version already exists with different contents. Use a new version."
+              exit 1
             fi
-            sleep 5
+            echo "action=skip" >> "$GITHUB_OUTPUT"
+            echo "Identical version already published."
+          else
+            echo "action=publish" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish the tested tarball using npm trusted publishing
+        if: steps.guard.outputs.action == 'publish'
+        run: npm publish ./*.tgz --access public --registry=https://registry.npmjs.org/
+
+  verify:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - name: Wait up to five minutes for the exact tarball
+        env:
+          EXPECTED: ${{ needs.publish.outputs.integrity }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          deadline=$((SECONDS + 300))
+          while (( SECONDS < deadline )); do
+            if remote=$(npm view "@neciszhang/hunyuan3d@$version" dist.integrity --prefer-online --fetch-retries=0 --fetch-timeout=8000 2>lookup.log); then
+              if [[ -n "$EXPECTED" && "$remote" == "$EXPECTED" ]]; then
+                exit 0
+              fi
+              echo "::error::Registry integrity differs from the tested tarball."
+              exit 1
+            fi
+            echo "Waiting for version $version to become visible..."
+            sleep 10
           done
-          echo "::error::Publish completed but registry verification timed out."
+          cat lookup.log
+          echo "::error::Registry verification timed out. Retry the verify job only."
           exit 1
+      - name: Install from public npm and run the CLI
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund --ignore-scripts "@neciszhang/hunyuan3d@$version"
+          cd "$RUNNER_TEMP/smoke"
+          test "$(node -p "require('./node_modules/@neciszhang/hunyuan3d/package.json').version")" = "$version"
+          ./node_modules/.bin/hunyuan3d --help
+
+  summary:
+    if: always() && github.event.release.prerelease == false
+    needs: [check, publish, verify]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Report release status
+        env:
+          CHECK: ${{ needs.check.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          ACTION: ${{ needs.publish.outputs.action }}
+          VERIFY: ${{ needs.verify.result }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ "$PUBLISH" == success && "$ACTION" == skip ]]; then
+            PUBLISH="skipped (identical tarball already on npm)"
+          fi
+          {
+            echo "### [@neciszhang/hunyuan3d@$version](https://www.npmjs.com/package/@neciszhang/hunyuan3d/v/$version)"
+            echo "- Tests and packaging: $CHECK"
+            echo "- npm publication: $PUBLISH"
+            echo "- Registry integrity, installation and CLI: $VERIFY"
+          } >> "$GITHUB_STEP_SUMMARY"
