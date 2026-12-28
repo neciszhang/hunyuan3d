@@ -1,0 +1,43 @@
+name: Publish CLI to npm
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.release.prerelease == false
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - name: Publish the tested tarball using npm trusted publishing
+        run: npm publish ./*.tgz --access public --registry=https://registry.npmjs.org/
+      - name: Verify the published version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for attempt in {1..12}; do
+            if [[ "$(npm view "@neciszhang/hunyuan3d@$version" version --registry=https://registry.npmjs.org/)" == "$version" ]]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Publish completed but registry verification timed out."
+          exit 1
