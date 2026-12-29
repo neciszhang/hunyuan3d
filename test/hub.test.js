@@ -115,3 +115,15 @@ test("probe can only query id 0 and rejects auth errors",async()=>{
   })).length,2);
   await assert.rejects(hubMain(["probe"],async()=>({error:{code:"401002"}})));
 });
+
+test("eight views keep the correct front slot for each TokenHub model", async () => {
+  const names = ["front", "left", "right", "back", "top", "bottom", "leftFront", "rightFront"];
+  const views = Object.fromEntries(names.map(name => [name, "https://example.org/" + name + ".png"]));
+  for (const model of [standard, flash]) {
+    const {body} = await prepareHub({model, views, faceCount: 2000000, pbr: true});
+    assert.equal(body.image_url, model === standard ? views.front : undefined);
+    assert.deepEqual(body.multi_view_images, names.slice(model === standard ? 1 : 0).map(name => ({
+      view_type: name.replace("Front", "_front"), view_image_url: views[name],
+    })));
+  }
+});

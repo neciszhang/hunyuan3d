@@ -3,11 +3,12 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { readFileSync, existsSync } from "node:fs";
-import { assert, prepareRequest } from "./request.js";
+import { assert, prepareRequest, proLimits } from "./request.js";
 import { blenderBinary } from "./assets.js";
 import { trace, metadata, digest } from "./provenance.js";
 import { plan, latest, runBatch, select } from "./batch.js";
-export const usage = `
+import {studioUsage,studio,isStudio} from "./studio.js";
+export const usage = studioUsage + `
   hunyuan3d provider capabilities
   hunyuan3d asset refs <versions.json> | asset trace <job.json> [--request <original.json>]
   hunyuan3d batch plan <batch.json>
@@ -16,6 +17,11 @@ export const usage = `
   hunyuan3d asset reduce <source.glb> --out <new.glb> --target <triangles> [--weight 1.4] [--allow-seam-collapse]
   hunyuan3d asset transfer <pair.json> --out <newDir>
   hunyuan3d asset surface-audit <regions.json> --input <scene.blend> --out <report.json>
+  hunyuan3d scene sync-motion <direction.json> --input <uncompressed.glb> --out <new.glb>
+  hunyuan3d scene environment <init|bake|audit|preview> [input] [--input scene.blend] [--out path] [--blender path]
+  hunyuan3d scene direct <job.json> --out <new-dir> [--blender <path>]
+  hunyuan3d scene lighting <job.json> --out <new-dir> [--blender <path>]
+  hunyuan3d scene animation <job.json> --out <new-dir> [--blender <path>]
   hunyuan3d scene bake <scene.json> --out <dir> [--resume] [--blender <path>]
   hunyuan3d scene select <selection.json>
   hunyuan3d scene inspect <file.glb> | scene budget <budget.json>
@@ -46,7 +52,7 @@ async function browser(url, out) {
   );
   if (out) assert(!existsSync(out), "Output exists");
   const { chromium } = await import("playwright-core").catch(() => {
-    throw Error("Install optional playwright-core and Chrome");
+    throw Error("Install playwright-core and Chrome");
   });
   const b = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -57,19 +63,20 @@ async function browser(url, out) {
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.name));
     await p.goto(url);
-    await p.waitForFunction(() => window.__sceneState?.ready);
+    await p.waitForFunction(() => window.__sceneState?.ready && !window.__sceneState.environmentChanging);
     const info = await p.evaluate(async () => {
-      const s = window.__sceneState,
-        t = [];
+      const t = [];
       for (let i = 0; i < 61; i++)
         t.push(await new Promise((r) => requestAnimationFrame(r)));
+      const s = window.__sceneState;
       const dt = t
         .slice(1)
         .map((x, i) => x - t[i])
         .sort((a, b) => a - b);
       return {
         active: s.active?.length,
-        render: s.renderInfo,
+        render: s.renderInfo?.calls > 0 ? s.renderInfo : null,
+        renderSample: s.renderInfo?.calls > 0 ? "latest frame" : "no nonempty frame reported",
         rafMedianMs: dt[30],
         rafP95Ms: dt[56],
         device: "desktop Chrome 390x844 @2x; RAF cadence, not phone GPU time",
@@ -83,6 +90,10 @@ async function browser(url, out) {
   }
 }
 export async function production([group, action, ...args]) {
+  if (group === 'scene' && isStudio(action)) {
+    console.log(JSON.stringify(await studio(action,args),null,2))
+    return true
+  }
   const name = group + " " + action;
   const commands = {
     "provider capabilities": "",
@@ -95,6 +106,11 @@ export async function production([group, action, ...args]) {
     "asset transfer": "out blender",
     "asset surface-audit": "input out blender",
     "scene select": "",
+    "scene sync-motion": "input out",
+    "scene environment": "input out blender",
+    "scene direct": "out blender",
+    "scene animation": "out blender",
+    "scene lighting": "out blender",
     "scene bake": "out resume blender",
     "scene inspect": "",
     "scene compare": "",
@@ -127,6 +143,11 @@ export async function production([group, action, ...args]) {
       ]),
     ),
   });
+  if (name === "scene environment") {
+    const {environment} = await import("./environment.js");
+    console.log(JSON.stringify(await environment(p,v,{run,tool,blenderBinary,browser})));
+    return true;
+  }
   assert(
     p.length ===
       (group === "provider"
@@ -144,6 +165,7 @@ export async function production([group, action, ...args]) {
         source:
           "local validation rules only; no remote version or billing claim",
         nativePro: ["3.0", "3.1", "3.6 (experimental Normal)"],
+        nativeProLimits: { front: ["ImageBase64", "ImageUrl"], minFaces: 3000, models: proLimits },
         hub: ["hy-3d-3.6", "hy-3d-3.6-flash"],
         fallback: false,
       };
@@ -175,22 +197,35 @@ export async function production([group, action, ...args]) {
       return runBatch(f, v.out, v.approve);
     }
     if (["preview", "benchmark"].includes(action)) return browser(f, v.out);
-    if (["audit", "package", "score"].includes(action)) {
-      run("python3", [
-        "-B",
-        tool(
-          {
-            audit: "validate_delivery",
-            package: "package_scene",
-            score: "visual_score",
-          }[action],
-        ),
-        f,
-        ...(v.out ? [v.out] : v.init ? ["--init"] : []),
-      ]);
+    if (["audit", "score"].includes(action)) {
+      const script = tool(action === "audit" ? "validate_delivery" : "visual_score");
+      const result = spawnSync("python3", ["-B", script, f, ...(v.init ? ["--init"] : [])], {encoding:"utf8"});
+      if (result.error) throw result.error;
+      if (result.status !== 0 && (result.status !== 1 || !result.stdout.trim())) {
+        throw Error(result.stderr.trim() || "Cannot evaluate " + action);
+      }
+      const report = JSON.parse(result.stdout);
+      // An unmet review threshold is a valid result with a nonzero exit status.
+      if (result.status) process.exitCode = result.status;
+      return report;
+    }
+    if (action === "package") {
+      run("python3", ["-B", tool("package_scene"), f, v.out]);
       return;
     }
-    if (["transfer", "surface-audit", "bake"].includes(action)) {
+    if (action === "sync-motion") {
+      assert(v.input && !existsSync(v.out), "Supply --input and a new output file");
+      return (await import("./motion.js")).syncMotion(read(f), v.input, v.out);
+    }
+    const direction = ["direct", "lighting", "animation"].includes(action);
+    if (direction) {
+      const job = read(f);
+      assert(!existsSync(v.out), "Use a new output directory");
+      assert(action === "direct" ? job.lighting || job.animation : job[action], "Missing direction settings");
+      if (job.lighting && action !== "animation")
+        assert(job.lighting.lights?.length >= 3, "Supply key, fill and rim");
+    }
+    if (direction || ["transfer", "surface-audit", "bake"].includes(action)) {
       const q = read(f),
         input =
           action === "surface-audit"
@@ -220,6 +255,9 @@ export async function production([group, action, ...args]) {
           "-P",
           tool(
             {
+              direct: "scene_direct",
+              lighting: "scene_direct",
+              animation: "scene_direct",
               transfer: "bake_detail",
               "surface-audit": "surface_audit",
               bake: "scene_bake",
@@ -228,6 +266,7 @@ export async function production([group, action, ...args]) {
           "--",
           resolve(f),
           resolve(v.out),
+          ...(direction ? [action] : []),
           ...(action === "bake" ? [mode, v.resume ? "yes" : "no"] : []),
         ]);
       return;

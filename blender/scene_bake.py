@@ -1,7 +1,8 @@
 """One disposable process per material variant. All paths except output are read only."""
 import bpy,sys,json,re,hashlib
 from pathlib import Path
-from mathutils import Vector
+sys.path.insert(0, str(Path(__file__).parent))
+from lighting import rig
 import numpy as np
 
 cfg,out,variant,resume=sys.argv[sys.argv.index('--')+1:]
@@ -30,17 +31,8 @@ ids=[row['id'] for row in spec.values()]
 check(len(set(ids))==len(ids) and all(re.fullmatch('[A-Za-z0-9_-]+',v) for v in ids),'Invalid/duplicate output IDs')
 style=q.get('style',{})
 if variant=='clay':
- for o in s.objects:
-  if o.type=='LIGHT':o.hide_render=o.name not in q.get('keepLights',[])
- if not s.world:s.world=bpy.data.worlds.new('World')
- if not s.world.node_tree:s.world.use_nodes=True
- bg=next(n for n in s.world.node_tree.nodes if n.type=='BACKGROUND')
- for inp,val in zip(bg.inputs,[style.get('ambient',[1,.95,.86,1]),style.get('strength',.32)]):
-  for l in list(inp.links):s.world.node_tree.links.remove(l)
-  inp.default_value=val
- for loc,power,size,color in style.get('lights',[[[-3,-4,7],260,5,[1,.94,.84]],[[4,-3,4],160,5,[.91,.95,1]],[[0,4,5],160,4,[1,.94,.84]]]):
-  d=bpy.data.lights.new('Clay','AREA');d.energy=power;d.shape='DISK';d.size=size;d.color=color
-  o=bpy.data.objects.new('Clay',d);s.collection.objects.link(o);o.location=loc;o.rotation_euler=(Vector(style.get('target',[0,0,1.5]))-o.location).to_track_quat('-Z','Y').to_euler()
+ if not q.get('useSceneLights',False):
+  rig(s,style,q.get('keepLights',[]))
  for o in meshes:
   row=spec[o.name]
   for slot in o.material_slots:
@@ -60,7 +52,7 @@ if variant=='clay':
      mul=t.nodes.new('ShaderNodeMath');mul.operation='MULTIPLY';mul.inputs[1].default_value=row['emissionScale']
      t.links.new(st.links[0].from_socket,mul.inputs[0]);t.links.new(mul.outputs[0],st)
     else:st.default_value*=row['emissionScale']
- s.view_settings.view_transform='AgX';s.view_settings.look=style.get('look','AgX - Medium High Contrast');s.view_settings.exposure=style.get('exposure',1)
+
 s.render.engine='CYCLES';s.cycles.device='CPU'
 s.render.bake.margin=q.get('margin',32);s.render.bake.margin_type='EXTEND';s.render.bake.use_clear=True;s.render.bake.use_selected_to_active=False
 s.render.image_settings.file_format='PNG';s.render.image_settings.color_depth='8';s.render.image_settings.color_mode='RGB'
@@ -70,7 +62,7 @@ out=Path(out)/variant
 out.mkdir(parents=True,exist_ok=resume=='yes')
 state=out/'report.json'
 external={str(p):sha(p) for im in bpy.data.images if im.source=='FILE' and im.users and not im.packed_file for p in [Path(bpy.path.abspath(im.filepath))]}
-key=hashlib.sha256(json.dumps([sha(src),q,external,variant,sha(Path(__file__)),bpy.app.version],sort_keys=True).encode()).hexdigest()
+key=hashlib.sha256(json.dumps([sha(src),q,external,variant,sha(Path(__file__)),sha(Path(__file__).with_name("lighting.py")),bpy.app.version],sort_keys=True).encode()).hexdigest()
 report=json.loads(state.read_text()) if state.exists() else dict(key=key,files={})
 check(report['key']==key,'Scene, texture, recipe or Blender changed. Use new output')
 for o in sorted(meshes,key=lambda x:spec[x.name]['id']):

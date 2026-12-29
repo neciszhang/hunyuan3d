@@ -185,6 +185,8 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 
 `asset resize-textures` uses glTF Transform's NodeIO plus Sharp to resize embedded PNG/JPEG textures by material slot. Set one or more of `--base-color`, `--normal`, `--metallic-roughness`, `--occlusion`, and `--emissive` (pixel limits); unspecified slots remain unchanged. It preserves the source GLB and validates the new GLB. If a texture is shared between configured and unconfigured slots, specify both sizes. Choose sizes by inspecting appearance: normal maps cannot restore color detail lost from a smaller base color texture.
 
+For baked base colors, use `--base-color 512 --jpeg-quality 87 --opaque-jpeg --texture-limits limits.json`. The optional file maps exact embedded image names to pixel limits, e.g. `{"hero_color":768}`. Unknown or ambiguous names fail. JPEG quality (1–100) also applies to existing base-color JPEGs below the size limit when it saves bytes. Only fully opaque base-color PNGs are eligible for conversion. Transparent PNGs keep alpha. Embedded Meshopt packets are copied byte for byte.
+
 `asset optimize --profile web` can alter geometry, textures, and Meshopt compression. Inspect the output in the target WebGL renderer. `asset normalize` uses Blender and emits `model.glb`, `asset.json`, and four previews; see [handoff](docs/handoff.md). For precise Draco/KTX2/WebP options, use the bundled glTF-Transform CLI directly.
 
 For development, install dependencies from the source checkout with `npm ci`, then run `npm test` for offline request, state, error, and download checks. No test makes a billable call.
@@ -194,3 +196,13 @@ For development, install dependencies from the source checkout with `npm ci`, th
 [Offline baking, provenance, multiview planning, selection, UV-aware reduction and regression checks](docs/scene-tools.md).
 
 [Blender skill](https://github.com/neciszhang/ai-blender-scene) · [Static baking](docs/local-baking.zh-CN.md) · [Scene compression](docs/scene-optimization.zh-CN.md)
+
+For independent lighting, loop authoring and motion sync see [scene tools](docs/scene-tools.md#lighting-and-motion-local-blender-52).
+
+### Local scene studio 0.9
+
+Run `hunyuan3d scene capabilities`, then `hunyuan3d scene build project.json --out review-01` and `hunyuan3d scene review review-01`. See [project files and revision locks](docs/scene-tools.md#local-studio-in-09). Local builds require Chrome and Python. Blender authoring uses a project-specific recipe.
+
+### Offline credit accounting
+
+Use `hunyuan3d scene credits ./jobs` to total local receipts from native AI3D and TokenHub. Add `--session current` for new jobs created in the current Codex thread. Inspect missing receipts and duplicates separately from reported consumption. [Filters and project integration](docs/scene-tools.md#offline-credit-reports).

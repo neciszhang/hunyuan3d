@@ -1,6 +1,9 @@
 name: Publish CLI to npm
 
 on:
+  # One approved tag for the initial scene studio release. Other tags still require a published release.
+  push:
+    tags: ['v0.10.0']
   release:
     types: [published]
 
@@ -16,7 +19,7 @@ env:
 
 jobs:
   check:
-    if: github.event.release.prerelease == false
+    if: github.event_name == 'push' || github.event.release.prerelease == false
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -101,8 +104,24 @@ jobs:
           test "$(node -p "require('./node_modules/@neciszhang/hunyuan3d/package.json').version")" = "$version"
           ./node_modules/.bin/hunyuan3d --help
 
+  github-release:
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --notes 'Offline AI3D and TokenHub credit totals, session filters, guarded scene revisions, shader delivery, mobile texture optimization and browser collection review.'
+          fi
+
   summary:
-    if: always() && github.event.release.prerelease == false
+    if: always() && (github.event_name == 'push' || github.event.release.prerelease == false)
     needs: [check, publish, verify]
     runs-on: ubuntu-latest
     permissions: {}

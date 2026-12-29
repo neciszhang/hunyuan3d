@@ -1,3 +1,4 @@
+import { sessionStamp } from "./credits.js";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
@@ -96,7 +97,7 @@ export async function hubMain(args,api,download=downloadURL) {
     assert(args.length===5 && flag==="--state" && option==="--confirm-spend","expected request --state file --confirm-spend");
     const {body,meta}=await prepareHub(input);
     api??=client();
-    const state={schema,...meta,createdAt:new Date().toISOString(),status:"unknown_submission"};
+    const state={schema,...meta,...sessionStamp(),createdAt:new Date().toISOString(),status:"unknown_submission"};
     mkdirSync(dirname(file),{recursive:true});
     writeFileSync(file,JSON.stringify(state),{flag:"wx",mode:0o600});
     const result=await api("submit",body);

@@ -1,4 +1,4 @@
-import { NodeIO } from "@gltf-transform/core";
+import { NodeIO, Logger } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { compactPrimitive, prune } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptSimplifier as M } from "meshoptimizer";
@@ -127,6 +127,7 @@ export async function reduce(file, out, target, weight, allowSeams = false) {
     "Positive target and UV weight required",
   );
   const { root, io, doc } = await open(file);
+  doc.setLogger(new Logger(Logger.Verbosity.WARN));
   const parts = root.listMeshes().flatMap((m) => m.listPrimitives());
   assert(
     !root.listAnimations().length && !root.listSkins().length && parts.length,

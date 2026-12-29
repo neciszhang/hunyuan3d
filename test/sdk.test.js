@@ -110,6 +110,82 @@ test("native Pro accepts the observed 3.6 name and rejects Flash aliases", () =>
   }
 });
 
+test("native Pro 3.6 forwards 2M faces and eight views through the SDK", async () => {
+  const views = ["left", "right", "back", "top", "bottom", "left_front", "right_front"];
+  const input = {
+    Model: "3.6",
+    GenerateType: "Normal",
+    FaceCount: 2_000_000,
+    EnablePBR: true,
+    ImageBase64: "@front.png",
+    MultiViewImages: views.map((view) => ({
+      ViewType: view,
+      ViewImageBase64: `@${view}.png`,
+    })),
+  };
+  const { dir, path } = requestFile(input);
+  for (const view of ["front", ...views])
+    writeFileSync(join(dir, `${view}.png`), view);
+  const state = join(dir, "job.json");
+  let sent;
+  const client = new sdk.ai3d.v20250513.Client({
+    credential: { secretId: "offline", secretKey: "offline" },
+    region: "ap-guangzhou",
+  });
+  client.request = async (action, body) => {
+    assert.equal(action, "SubmitHunyuanTo3DProJob");
+    sent = body;
+    return { JobId: "mock-2m", RequestId: "mock" };
+  };
+  await submit("pro", path, state, client);
+  assert.equal(sent.Model, "3.6");
+  assert.equal(sent.FaceCount, 2_000_000);
+  assert.equal(sent.EnablePBR, true);
+  assert.equal(sent.ImageBase64, Buffer.from("front").toString("base64"));
+  assert.deepEqual(sent.MultiViewImages, views.map((view) => ({
+    ViewType: view,
+    ViewImageBase64: Buffer.from(view).toString("base64"),
+  })));
+  assert.deepEqual(Object.keys(loadState(state).refs), ["front", ...views]);
+});
+
+test("Pro view rules preserve partial sets, block bad requests and keep legacy limits", () => {
+  const { path } = requestFile({});
+  const view = (ViewType) => ({ ViewType, ViewImageUrl: `https://example.com/${ViewType}.png` });
+  const prepare = (patch) => {
+    writeFileSync(path, JSON.stringify({
+      Model: "3.6", ImageUrl: "https://example.com/front.png",
+      MultiViewImages: [view("right_front")], ...patch,
+    }));
+    return prepareRequest("pro", path).body;
+  };
+  for (const Model of ["3.1", "3.6"])
+    assert.deepEqual(prepare({ Model }).MultiViewImages, [view("right_front")]);
+  for (const Model of ["3.0", undefined])
+    assert.throws(() => prepare({ Model }), /requires Model 3.1/);
+  for (const names of [["front"], ["rightFront"], ["top", "top"]])
+    assert.throws(() => prepare({ MultiViewImages: names.map(view) }), /ViewType/);
+  assert.throws(() => prepare({ ImageUrl: undefined, Prompt: "cabinet" }), /front image/);
+  assert.throws(() => prepare({ EnablePBR: "false" }), /boolean/);
+  assert.throws(() => prepare({ PolygonType: "invalid" }), /PolygonType/);
+  assert.throws(() => prepare({ GenerateType: null }), /Normal/);
+});
+
+test("native Pro face count limits follow the explicit model", () => {
+  const { path } = requestFile({});
+  const prepare = (Model, FaceCount) => {
+    writeFileSync(path, JSON.stringify({ Model, FaceCount, Prompt: "cabinet" }));
+    return prepareRequest("pro", path).body.FaceCount;
+  };
+  for (const model of [undefined, "3.0", "3.1", "3.6"]) {
+    const max = model === "3.6" ? 2_000_000 : 1_500_000;
+    for (const value of [undefined, 3000, max])
+      assert.equal(prepare(model, value), value);
+    for (const value of [2999, 3000.5, String(max), max + 1])
+      assert.throws(() => prepare(model, value), new RegExp(`3000-${max}`));
+  }
+});
+
 test("local multi-view images become Base64, with 3.1 view and casing checks", () => {
   const { dir, path } = requestFile({
     Model: "3.1",

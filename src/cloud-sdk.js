@@ -1,3 +1,4 @@
+import { sessionStamp } from "./credits.js";
 import { metadata } from "./provenance.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
@@ -55,6 +56,7 @@ export function submissionError(state) {
 function stateStart(kind, action, body) {
   return {
     schema: STATE_SCHEMA,
+    ...sessionStamp(),
     provider: "tencent-cloud-ai3d-sdk",
     kind,
     action,

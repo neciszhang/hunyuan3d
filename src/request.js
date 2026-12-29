@@ -79,6 +79,14 @@ function primary(body, limit, sketch = false) {
   if (u) httpsUrl(body.ImageUrl, "ImageUrl");
 }
 
+const basicViews = ["left", "right", "back"];
+const allViews = [...basicViews, "top", "bottom", "left_front", "right_front"];
+export const proLimits = {
+  "3.0": { additionalViews: basicViews, maxFaces: 1_500_000 },
+  "3.1": { additionalViews: allViews, maxFaces: 1_500_000 },
+  "3.6": { additionalViews: allViews, maxFaces: 2_000_000, experimental: true },
+};
+
 function views(body, kind) {
   if (body.MultiViewImages === undefined) return;
   assert(
@@ -91,16 +99,13 @@ function views(body, kind) {
   );
   if (kind === "texture")
     assert(body.Model === "3.1", "Texture MultiViewImages requires Model 3.1");
-  const seen = new Set(),
-    valid = new Set([
-      "left",
-      "right",
-      "back",
-      "top",
-      "bottom",
-      "left_front",
-      "right_front",
-    ]);
+  if (kind === "pro")
+    assert(
+      body.ImageBase64 !== undefined || body.ImageUrl !== undefined,
+      "Pro MultiViewImages requires a front image in ImageBase64 or ImageUrl",
+    );
+  const seen = new Set();
+  const allowed = proLimits[body.Model ?? "3.0"].additionalViews;
   let encoded = 0,
     decoded = 0;
   for (const [i, view] of body.MultiViewImages.entries()) {
@@ -116,15 +121,13 @@ function views(body, kind) {
       `${name} has an unsupported field`,
     );
     assert(
-      valid.has(view.ViewType) && !seen.has(view.ViewType),
+      allViews.includes(view.ViewType) && !seen.has(view.ViewType),
       `${name}.ViewType is invalid or duplicated`,
     );
-    if (kind === "pro" && body.Model !== "3.1")
-      assert(
-        ["left", "right", "back"].includes(view.ViewType) ||
-          (body.Model === "3.6" && view.ViewType === "left_front"),
-        `${name}.ViewType requires Model 3.1 for this request`,
-      );
+    assert(
+      allowed.includes(view.ViewType),
+      `${name}.ViewType requires Model 3.1 or experimental Pro 3.6`,
+    );
     seen.add(view.ViewType);
     assert(
       (view.ViewImageBase64 !== undefined) !==
@@ -158,10 +161,17 @@ function file3D(value, name, types) {
 function specific(kind, b) {
   if (kind === "pro") {
     assert(
-      b.Model === undefined || ["3.0", "3.1", "3.6"].includes(b.Model),
+      b.Model === undefined || (typeof b.Model === "string" && Object.hasOwn(proLimits, b.Model)),
       "AI3D Pro Model must be 3.0, 3.1 or 3.6. Flash is not in the Pro model list.",
     );
-    const mode = b.GenerateType ?? "Normal";
+    const mode = b.GenerateType === undefined ? "Normal" : b.GenerateType;
+    if (b.EnablePBR !== undefined)
+      assert(typeof b.EnablePBR === "boolean", "EnablePBR must be a boolean");
+    if (b.PolygonType !== undefined)
+      assert(
+        ["triangle", "quadrilateral"].includes(b.PolygonType),
+        "PolygonType must be triangle or quadrilateral",
+      );
     if (b.Model === "3.6")
       assert(mode === "Normal", "Only Normal is enabled for experimental AI3D Pro 3.6");
     assert(
@@ -174,13 +184,15 @@ function specific(kind, b) {
     );
     primary(b, 1024, mode === "Sketch");
     views(b, kind);
-    if (b.FaceCount !== undefined)
+    if (b.FaceCount !== undefined) {
+      const { maxFaces } = proLimits[b.Model ?? "3.0"];
       assert(
         Number.isInteger(b.FaceCount) &&
           b.FaceCount >= 3000 &&
-          b.FaceCount <= 1500000,
-        "FaceCount must be 3000-1500000",
+          b.FaceCount <= maxFaces,
+        `FaceCount must be 3000-${maxFaces}`,
       );
+    }
     if (b.ResultFormat !== undefined)
       assert(
         ["STL", "USDZ", "FBX"].includes(b.ResultFormat),

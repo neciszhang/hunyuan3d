@@ -131,3 +131,31 @@ test("selection rejects unapproved or changed candidates", async () => {
   writeFileSync(join(d, "a"), "x");
   assert.throws(() => select(p));
 });
+
+test("eight-view native batch retains every approved angle and detects a missing one", () => {
+  const { d, p, r, q, body } = fixture();
+  const views = ["front", "left", "right", "back", "top", "bottom", "left_front", "right_front"];
+  const refs = {};
+  for (const view of views) {
+    writeFileSync(join(d, view), view);
+    refs[view] = { file: view, sha256: digest(view) };
+  }
+  const references = "approved.json";
+  writeFileSync(join(d, references), JSON.stringify({
+    requiredViews: views, versions: [{ revision: 1, approved: true, views: refs }],
+  }));
+  Object.assign(q.jobs[0], { requiredViews: views, references });
+  writeFileSync(p, JSON.stringify(q));
+  body.FaceCount = 2_000_000;
+  body.ImageBase64 = "@front";
+  body.MultiViewImages = views.slice(1).map((ViewType) => ({
+    ViewType, ViewImageBase64: "@" + ViewType,
+  }));
+  writeFileSync(r, JSON.stringify(body));
+  const [job] = plan(p).jobs;
+  assert.equal(job.faceCount, 2_000_000);
+  assert.deepEqual(Object.keys(job.refs), views);
+  body.MultiViewImages.pop();
+  writeFileSync(r, JSON.stringify(body));
+  assert.throws(() => plan(p), /Missing required multiview/);
+});

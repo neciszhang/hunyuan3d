@@ -185,6 +185,8 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 
 `asset resize-textures` 使用 glTF-Transform 的 NodeIO 和 Sharp，按材质槽缩放嵌入的 PNG/JPEG 纹理。可以设置 `--base-color`、`--normal`、`--metallic-roughness`、`--occlusion`、`--emissive` 中的一个或多个尺寸上限，未指定的槽位保持原样。工具保留原 GLB 并校验新文件。如果同一纹理由已配置与未配置的槽位共享，需要同时指定尺寸。纹理尺寸应根据实际外观选择：法线贴图无法恢复低分辨率基础颜色贴图损失的颜色细节。
 
+烘焙颜色贴图可用 `--base-color 512 --jpeg-quality 87 --opaque-jpeg --texture-limits limits.json`。可选的尺寸表按内嵌图像名称设置上限，例如 `{"hero_color":768}`。名称不匹配或有歧义会报错。JPEG 质量范围为 1–100，已在尺寸上限内的基础色 JPG 也可重新压缩，体积没有减小时保留原图。仅完全不透明的基础色 PNG 可转 JPG，透明 PNG 保留透明通道。已压缩的 Meshopt 数据逐字节复用。
+
 `asset optimize --profile web` 可能改变几何、纹理及 Meshopt 压缩方式，应在目标 WebGL 渲染器中检查结果。`asset normalize` 使用 Blender，输出 `model.glb`、`asset.json` 和四张预览图，详见 [交付说明](handoff.md)。需要精确控制 Draco/KTX2/WebP 时，可以直接使用随包提供的 glTF-Transform CLI。
 
 ## 本地开发
@@ -196,3 +198,19 @@ hunyuan3d asset normalize --input model.glb --out assets/chair/v1 --asset-id cha
 [参考图溯源、多图计划、减面、独立白模、动画隔离、交付验证和命令示例](scene-tools.md)
 
 [配套 Blender Skill](https://github.com/neciszhang/ai-blender-scene) · [静态烘焙](local-baking.zh-CN.md) · [场景压缩](scene-optimization.zh-CN.md)
+
+打光、循环动作制作和动画时间同步请参阅[场景工具](scene-tools.md#lighting-and-motion-local-blender-52)。
+
+### 本地场景制作 0.9
+
+运行 `hunyuan3d scene capabilities` 核对功能。用 `hunyuan3d scene build project.json --out review-01` 生成候选并回归，运行 `hunyuan3d scene review review-01` 打开本地预览。需要 Chrome 和 Python。已有场景可以直接传运行清单。重新组装和烘焙时显式传入经过检查的项目脚本。详见[项目配置与版本锁定](scene-tools.md#local-studio-in-09)。
+
+### 生成积分统计
+
+```sh
+hunyuan3d scene credits ./jobs
+hunyuan3d scene credits ./jobs --session current
+hunyuan3d scene credits ./jobs --details --out credits.json
+```
+
+按渠道和任务 ID 去重，分列原生 AI3D 和 TokenHub。只统计回执中的积分。预算、下载和重复任务不计入，缺失、冲突、未确认和失败记录单列。实际资源包抵扣和现金费用仍需核对账单。新任务在有 CODEX_THREAD_ID 时保存本地会话哈希。旧记录不自动归入当前会话，可指定目录、状态文件或带时区的起止时间。项目配置可添加 `"creditSources": ["jobs"]`，构建和续跑时自动输出独立的 credits.json。

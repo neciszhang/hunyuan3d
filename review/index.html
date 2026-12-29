@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <link rel="icon" href="data:," /><title>场景验收 · AI Blender</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f5f0;
+      color: #342e26;
+      font: 14px system-ui;
+      padding: 20px 3.5vw;
+    }
+    header,
+    nav,
+    footer,
+    section,
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: 22px;
+      letter-spacing: 0.02em;
+      margin: 4px 0;
+    }
+    small,
+    output {
+      font-size: 13px;
+      color: #6b6359;
+    }
+    nav,
+    footer,
+    details {
+      margin: 14px 0;
+    }
+    button,
+    select {
+      background: #fff;
+      border: 1px solid #ddd6ca;
+      border-radius: 9px;
+      color: inherit;
+      font: inherit;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed="true"],
+    #next {
+      background: #413a30;
+      color: white;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    figure {
+      background: white;
+      border-radius: 16px;
+      margin: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    figcaption {
+      padding: 12px 16px;
+      font-weight: 600;
+      border-bottom: 1px solid #eee;
+    }
+    canvas,
+    img {
+      display: block;
+      width: 100%;
+      height: min(61vh, 53vw);
+      object-fit: contain;
+      touch-action: none;
+    }
+    canvas {
+      cursor: grab;
+    }
+    #list {
+      gap: 5px;
+    }
+    #list button {
+      font-size: 13px;
+      padding: 6px 9px;
+    }
+    input {
+      accent-color: #b25b24;
+    }
+    summary {
+      cursor: pointer;
+    }
+    label {
+      margin: 8px;
+    }
+    output {
+      font-variant-numeric: tabular-nums;
+    }
+    #problem {
+      color: #a52f10;
+    }
+    #loading {
+      color: #994007;
+    }
+    body.solo main {
+      grid-template-columns: 1fr;
+    }
+    body.solo canvas {
+      height: min(68vh, 100vw);
+    }
+    body.capture {
+      margin: 0;
+      padding: 0;
+    }
+    body.capture
+      :is(
+        header,
+        nav,
+        footer,
+        details,
+        section,
+        figcaption,
+        #problem,
+        #loading
+      ) {
+      display: none;
+    }
+    body.capture canvas {
+      height: 100vh;
+    }
+    body.capture figure {
+      border-radius: 0;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 620px) {
+      body {
+        padding: 10px;
+      }
+      main {
+        gap: 6px;
+      }
+      nav,
+      footer {
+        gap: 5px;
+      }
+      button,
+      select {
+        padding: 6px 8px;
+      }
+      figcaption {
+        padding: 8px;
+        font-size: 12px;
+      }
+      h1 {
+        font-size: 18px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/three/build/three.module.js",
+        "three/addons/": "/three/examples/jsm/"
+      }
+    }
+  </script>
+  <header>
+    <div>
+      <small>AI BLENDER　/　场景验收</small>
+      <h1 id="title">准备场景中…</h1>
+    </div>
+    <output id="stats"></output>
+  </header>
+  <nav>
+    <select id="compare" aria-label="对比基准">
+      <option value="design">设计原图</option>
+      <option value="baseline">确认版本</option>
+      <option value="original">优化前</option>
+      <option value="solo">单独查看</option>
+    </select>
+    <select id="tier" aria-label="候选版本"></select
+    ><button id="all">全彩</button><button id="reset">白模重置</button
+    ><button id="next">逐个点亮</button><output id="count"></output
+    ><button id="home">复位镜头</button
+    ><label>底色<input type="color" id="bg" value="#ffffff" /></label>
+  </nav>
+  <div id="loading">加载模型与材质…</div>
+  <main>
+    <figure id="left">
+      <figcaption id="ref">设计原图</figcaption>
+      <img hidden alt="设计原图" id="design" /><canvas
+        hidden
+        id="before"
+      ></canvas>
+    </figure>
+    <figure>
+      <figcaption id="label">当前候选</figcaption>
+      <canvas id="after"></canvas>
+    </figure>
+  </main>
+  <footer>
+    <button id="play">暂停</button
+    ><select id="clip" aria-label="动画">
+      <option value="">收集与待机动画</option></select
+    ><button id="prev">−1 帧</button
+    ><input
+      id="time"
+      type="range"
+      min="0"
+      max="14"
+      step=".001"
+      value="0"
+      aria-label="播放时间"
+    /><button id="step">+1 帧</button><output id="clock"></output>
+  </footer>
+  <section id="list"></section>
+  <p id="problem"></p>
+  <details id="clay">
+    <summary>白模参数与镜头</summary>
+    <section id="controls"></section>
+    <button id="save">保存本地预设</button> <output id="saved"></output>
+  </details>
+  <details>
+    <summary>质量检查与定位</summary>
+    <section id="flags"></section>
+    <pre id="qa"></pre>
+  </details>
+  <script type="module" src="/viewer.js"></script>
+</html>

@@ -7,9 +7,11 @@ q=json.loads(p.read_text())
 r=validate(p)
 if not r['passed']:raise ValueError(r['errors'])
 files={p.name,q['model']['url']}
+if q.get('environment',{}).get('atlas'):files.add(q['environment']['atlas'])
 for a in q['assets']:
  files.add(a['thumbnail'])
- for x in a['parts']:files.add(x['inactiveTexture'])
+ if q.get('rendering',{}).get('inactiveAppearance') != 'clay-shader':
+  for x in a['parts']:files.add(x['inactiveTexture'])
 paths=set()
 for url in files:
  u=urlsplit(url)

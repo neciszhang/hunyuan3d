@@ -10,6 +10,33 @@ These are request JSON examples for `hunyuan3d validate <operation> file.json`. 
 
 Also accepts `Prompt`, `ImageUrl`, `PolygonType`, and `ResultFormat`; 3.1 does not support `LowPoly`. See [official parameters](https://cloud.tencent.com/document/api/1804/123447).
 
+For experimental native Pro `Model: "3.6"` in `Normal` mode, the CLI accepts integer `FaceCount` values from 3,000 through 2,000,000. Other Pro versions and requests without a model keep the 1,500,000 limit. Local validation passes the requested count through unchanged. Service acceptance and the final mesh count require separate verification.
+
+### Eight-view input
+
+Use one primary front image and up to seven distinct auxiliary angles for Pro 3.1 or experimental Pro 3.6. Pro 3.0 and the default model allow only left, right and back in addition to the front. Use the same view names in both batch and reference manifest `requiredViews` to require a specific set. The CLI never fills in missing angles.
+
+```json
+{
+  "Model": "3.6",
+  "ImageBase64": "@front.png",
+  "MultiViewImages": [
+    {"ViewType": "left", "ViewImageBase64": "@left.png"},
+    {"ViewType": "right", "ViewImageBase64": "@right.png"},
+    {"ViewType": "back", "ViewImageBase64": "@back.png"},
+    {"ViewType": "top", "ViewImageBase64": "@top.png"},
+    {"ViewType": "bottom", "ViewImageBase64": "@bottom.png"},
+    {"ViewType": "left_front", "ViewImageBase64": "@left_front.png"},
+    {"ViewType": "right_front", "ViewImageBase64": "@right_front.png"}
+  ],
+  "GenerateType": "Normal",
+  "FaceCount": 2000000,
+  "EnablePBR": true
+}
+```
+
+Run `hunyuan3d provider capabilities` to inspect local limits. Run `hunyuan3d validate pro request.json` to list the views and count before submitting. For HTTPS input use `ImageUrl` and `ViewImageUrl`. The Pro SDK and [TokenHub](tokenhub.md) use different request formats. The latter accepts `leftFront` and `rightFront` in the CLI views object.
+
 ## `rapid`: rapid generation
 
 ```json

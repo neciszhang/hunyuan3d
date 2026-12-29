@@ -23,7 +23,7 @@ jobs:
           registry-url: https://registry.npmjs.org/
           cache: npm
       - name: Check stable release tag against package version
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref == 'refs/tags/v0.10.0'
         run: |
           version=$(node -p "require('./package.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -53,8 +53,11 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund ./*.tgz
           "$RUNNER_TEMP/smoke/node_modules/.bin/hunyuan3d" --help
+          "$RUNNER_TEMP/smoke/node_modules/.bin/hunyuan3d" scene capabilities | jq -e '.features | index("credits-v1") != null'
+          mkdir "$RUNNER_TEMP/empty"
+          "$RUNNER_TEMP/smoke/node_modules/.bin/hunyuan3d" scene credits "$RUNNER_TEMP/empty" | jq -e '.total.credits == 0'
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref == 'refs/tags/v0.10.0'
         with:
           name: npm-package
           path: '*.tgz'

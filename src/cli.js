@@ -53,7 +53,9 @@ const HELP = `hunyuan3d — Tencent Cloud AI3D Node SDK + TokenHub 3.6 and local
   hunyuan3d asset optimize --input <model.glb> --out <new.glb> [--profile <copy|web|scene>] [--compression <meshopt|draco>]
   hunyuan3d asset resize-textures --input <model.glb> --out <new.glb>
       [--base-color <px>] [--normal <px>] [--metallic-roughness <px>]
-      [--occlusion <px>] [--emissive <px>]
+      [--occlusion <px>] [--emissive <px>] [--texture-limits <limits.json>]
+      [--jpeg-quality <1..100>] [--opaque-jpeg]
+      or use --lossless-png <image-name> alone to recompress one embedded PNG
   hunyuan3d doctor`;
 
 function parse(tokens, valueFlags, boolFlags = []) {
@@ -101,6 +103,10 @@ export async function main(argv) {
     console.log(HELP+usage);
     return;
   }
+  if (command==='--version' && !rest.length) {
+    console.log(JSON.parse(readFileSync(new URL('../package.json',import.meta.url))).version)
+    return
+  }
   if(await production(argv))return;
   if (command === "hub") {
     console.log(JSON.stringify(await hubMain(rest)));
@@ -135,12 +141,27 @@ export async function main(argv) {
     const kind =
       rest[0] === "convert" ? "convert" : resolveOperation(rest[0]).name;
     const prepared = prepareRequest(kind, resolve(rest[1]));
+    const { body } = prepared;
+    const summary = {};
+    if (kind === "pro") {
+      const views = body.ImageBase64 || body.ImageUrl ? ["front"] : [];
+      for (const view of body.MultiViewImages ?? []) views.push(view.ViewType);
+      Object.assign(summary, {
+        requestedModel: body.Model,
+        generateType: body.GenerateType ?? "Normal",
+        faceCount: body.FaceCount,
+        pbr: body.EnablePBR,
+        viewCount: views.length,
+        views,
+      });
+    }
     console.log(
       JSON.stringify({
         valid: true,
         operation: kind,
         action: prepared.action,
         keys: Object.keys(prepared.body).sort(),
+        ...summary,
       }),
     );
     return;
@@ -435,7 +456,10 @@ export async function main(argv) {
       "--metallic-roughness": 1,
       "--occlusion": 1,
       "--emissive": 1,
-    });
+      "--texture-limits": 1,
+      "--jpeg-quality": 1,
+      "--lossless-png": 1,
+    }, ["--opaque-jpeg"]);
     only(positionals, 0);
     const sizes = Object.fromEntries(
       [
@@ -454,6 +478,10 @@ export async function main(argv) {
           input: required(values, "--input"),
           out: required(values, "--out"),
           sizes,
+          limits: values["--texture-limits"] ? JSON.parse(readFileSync(values["--texture-limits"], "utf8")) : {},
+          jpegQuality: values["--jpeg-quality"] === undefined ? undefined : Number(values["--jpeg-quality"]),
+          opaqueJpeg: !!values["--opaque-jpeg"],
+          losslessPng: values["--lossless-png"],
         }),
       ),
     );
