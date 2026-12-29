@@ -1,9 +1,6 @@
 name: Publish CLI to npm
 
 on:
-  # One approved tag for the initial scene studio release. Other tags still require a published release.
-  push:
-    tags: ['v0.10.0']
   release:
     types: [published]
 
@@ -19,7 +16,7 @@ env:
 
 jobs:
   check:
-    if: github.event_name == 'push' || github.event.release.prerelease == false
+    if: github.event.release.prerelease == false
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -69,14 +66,14 @@ jobs:
   verify:
     needs: publish
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org/
           package-manager-cache: false
-      - name: Wait up to five minutes for the exact tarball
+      - name: Wait up to five minutes for matching registry metadata
         env:
           EXPECTED: ${{ needs.publish.outputs.integrity }}
         run: |
@@ -96,32 +93,24 @@ jobs:
           cat lookup.log
           echo "::error::Registry verification timed out. Retry the verify job only."
           exit 1
-      - name: Install from public npm and run the CLI
+      - name: Verify the public tarball and test a clean installation
+        env:
+          EXPECTED: ${{ needs.publish.outputs.integrity }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund --ignore-scripts "@neciszhang/hunyuan3d@$version"
+          package="@neciszhang/hunyuan3d"
+          url="https://registry.npmjs.org/$package/-/hunyuan3d-$version.tgz"
+          # The metadata can propagate before the tarball. Retry unavailable downloads only.
+          curl -fsSL --max-time 30 --retry 30 --retry-delay 10 --retry-max-time 330 --retry-all-errors "$url" -o package.tgz
+          test "sha512-$(openssl dgst -sha512 -binary package.tgz | openssl base64 -A)" = "$EXPECTED"
+          npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund --ignore-scripts "$package@$version"
           cd "$RUNNER_TEMP/smoke"
           test "$(node -p "require('./node_modules/@neciszhang/hunyuan3d/package.json').version")" = "$version"
           ./node_modules/.bin/hunyuan3d --help
-
-  github-release:
-    needs: verify
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Publish the verified CLI release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
-              --title "$GITHUB_REF_NAME" --notes 'Offline AI3D and TokenHub credit totals, session filters, guarded scene revisions, shader delivery, mobile texture optimization and browser collection review.'
-          fi
+          ./node_modules/.bin/hunyuan3d scene capabilities | jq -e '.features | index("credits-v1") != null'
 
   summary:
-    if: always() && (github.event_name == 'push' || github.event.release.prerelease == false)
+    if: always() && github.event.release.prerelease == false
     needs: [check, publish, verify]
     runs-on: ubuntu-latest
     permissions: {}

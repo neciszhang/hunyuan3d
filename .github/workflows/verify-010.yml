@@ -1,0 +1,49 @@
+name: Verify published CLI 0.10.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-010.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.before == '750a2e030df2d653075d441cfb8ec94ed103d47b'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - name: Verify the public tarball and test a clean installation
+        env:
+          EXPECTED: sha512-HsQv/IgSoy2OSShGUFbSCTz8+sHI8YvpF0DbWgpdS5DBUihmHKqugxor1ZKEC10dkaz6o2bkNKt4HsihQ65tJg==
+        run: |
+          version="0.10.0"
+          package="@neciszhang/hunyuan3d"
+          url="https://registry.npmjs.org/$package/-/hunyuan3d-$version.tgz"
+          # The metadata can propagate before the tarball. Retry unavailable downloads only.
+          curl -fsSL --max-time 30 --retry 30 --retry-delay 10 --retry-max-time 330 --retry-all-errors "$url" -o package.tgz
+          test "sha512-$(openssl dgst -sha512 -binary package.tgz | openssl base64 -A)" = "$EXPECTED"
+          npm install --prefix "$RUNNER_TEMP/smoke" --no-audit --no-fund --ignore-scripts "$package@$version"
+          cd "$RUNNER_TEMP/smoke"
+          test "$(node -p "require('./node_modules/@neciszhang/hunyuan3d/package.json').version")" = "$version"
+          ./node_modules/.bin/hunyuan3d --help
+          ./node_modules/.bin/hunyuan3d scene capabilities | jq -e '.features | index("credits-v1") != null'
+
+  github-release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v0.10.0 --jq .object.sha)" = "750a2e030df2d653075d441cfb8ec94ed103d47b"
+          if ! gh release view "v0.10.0" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "v0.10.0" --verify-tag --repo "$GITHUB_REPOSITORY" \
+              --title "v0.10.0" --notes 'Offline AI3D and TokenHub credit totals, session filters, guarded scene revisions, shader delivery, mobile texture optimization and browser collection review.'
+          fi
